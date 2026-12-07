@@ -1,0 +1,19 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isOwner() { return request.auth != null && request.auth.token.role == 'OWNER'; }
+
+    match /public_thumbnails/{allPaths=**} {
+      allow read: if true;
+      allow write: if isOwner();
+    }
+    match /public_previews/{allPaths=**} {
+      allow read: if true;
+      allow write: if isOwner();
+    }
+    match /private_content/{productId}/{allPaths=**} {
+      allow read: if false; // Served only via short-lived signed URLs from Cloud Functions
+      allow write: if isOwner();
+    }
+  }
+}

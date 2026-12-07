@@ -1,0 +1,36 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() { return request.auth != null; }
+    function isOwner() { return isSignedIn() && request.auth.token.role == 'OWNER'; }
+
+    match /users/{uid} {
+      allow read, write: if isSignedIn() && (request.auth.uid == uid || isOwner());
+    }
+    match /products/{productId} {
+      allow read: if resource.data.status == 'PUBLISHED' || isOwner();
+      allow write: if isOwner();
+    }
+    match /homepage_config/{docId} {
+      allow read: if true;
+      allow write: if isOwner();
+    }
+    match /app_config/{docId} {
+      allow read: if true;
+      allow write: if isOwner();
+    }
+    match /coupons/{code} {
+      allow read: if isSignedIn();
+      allow write: if isOwner();
+    }
+    match /orders/{orderId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isOwner());
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid && request.resource.data.paymentStatus == 'PENDING';
+      allow update, delete: if isOwner();
+    }
+    match /entitlements/{uid}/items/{productId} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isOwner());
+      allow write: if false; // Exclusively written by Cloud Functions after verified payment
+    }
+  }
+}
